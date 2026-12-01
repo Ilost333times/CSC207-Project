@@ -249,7 +249,7 @@ public final class GameView extends JPanel implements PropertyChangeListener {
             moveFeedback.setText("Move canceled.");
             return;
         }
-        if (mode == InteractionMode.MOVE && selectedSource != null
+        if (mode == InteractionMode.MOVE
                 && validDestinations.contains(new BoardPosition(position.x, position.y))) {
             selectedDestination = new Point(position);
             confirmMove.setEnabled(true);
@@ -317,15 +317,10 @@ public final class GameView extends JPanel implements PropertyChangeListener {
     }
 
     private void confirmSelectedAction() {
-        if (submittingAction || selectedDestination == null
-                || mode == InteractionMode.NONE
-                || mode == InteractionMode.MOVE && (selectedSource == null || moveController == null)
-                || isHandMode() && (selectedHandIndex < 0 || playController == null)) {
+        if (submittingAction || selectedDestination == null) {
             return;
         }
-        if (isHandMode() && (!matchesCurrentSnapshot(selectedHandSnapshot)
-                || selectedHandIndex >= model.hand().size()
-                || !selectedHandSnapshot.hand().get(selectedHandIndex).equals(model.hand().get(selectedHandIndex)))) {
+        if (isHandMode() && !matchesCurrentSnapshot(selectedHandSnapshot)) {
             rejectStaleSelection();
             return;
         }

@@ -120,10 +120,12 @@ public class Game {
         if (characterSelectionFailure(player, card) != null) {
             return Set.of();
         }
+        int startingRow = getStartingRow(player);
         Set<BoardPosition> destinations = new HashSet<>();
         for (int x = 0; x < 6; x++) {
             for (int y = 0; y < 6; y++) {
-                if (isCharacterPlacementDestination(player, x, y)) {
+                if (board.isMovementDestinationEmpty(x, y)
+                        && matchesCharacterPlacementGeometry(player, startingRow, x, y)) {
                     destinations.add(new BoardPosition(x, y));
                 }
             }
@@ -143,7 +145,7 @@ public class Game {
         if (!board.isMovementDestinationEmpty(x, y)) {
             throw new IllegalMoveException("Target space is occupied.");
         }
-        if (!isCharacterPlacementDestination(player, x, y)) {
+        if (!matchesCharacterPlacementGeometry(player, getStartingRow(player), x, y)) {
             throw new IllegalMoveException("Place the character on your starting row or next to a friendly character.");
         }
         transferHandCardToBoard(player, card, x, y);
@@ -254,11 +256,8 @@ public class Game {
         return null;
     }
 
-    private boolean isCharacterPlacementDestination(Player player, int x, int y) {
-        if (!board.isMovementDestinationEmpty(x, y)) {
-            return false;
-        }
-        if (y == getStartingRow(player)) {
+    private boolean matchesCharacterPlacementGeometry(Player player, int startingRow, int x, int y) {
+        if (y == startingRow) {
             return true;
         }
         int[][] neighbors = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
