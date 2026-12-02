@@ -76,7 +76,8 @@ public class ConfirmMoveInteractor implements ConfirmMoveInputBoundary {
         if (!board.isMovementDestinationEmpty(inputData.destinationX(), inputData.destinationY())) {
             return "Target space is occupied; sorcery-only and spell-only tiles are unavailable pending rule confirmation.";
         }
-        if (!getValidDestinations(inputData.sourceX(), inputData.sourceY())
+        CharacterCard character = board.getTile(inputData.sourceX(), inputData.sourceY()).getCharacterCard();
+        if (!board.getReachableDestinations(inputData.sourceX(), inputData.sourceY(), character.getSpeed())
                 .contains(new BoardPosition(inputData.destinationX(), inputData.destinationY()))) {
             return "Destination is not reachable within the character's Speed.";
         }
@@ -84,7 +85,7 @@ public class ConfirmMoveInteractor implements ConfirmMoveInputBoundary {
     }
 
     private String sourceFailure(int sourceX, int sourceY) {
-        if (game.getCurrentPlayer() == null || game.getCurrentPlayer() != actingPlayer) {
+        if (game.getCurrentPlayer() != actingPlayer) {
             return "Only the current player can move.";
         }
         CharacterCard character = board.getTile(sourceX, sourceY).getCharacterCard();

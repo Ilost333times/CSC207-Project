@@ -24,7 +24,7 @@ class GameTest {
     void startingRowsUseCanonicalOrderRatherThanPlayerNamesOrCurrentTurn() {
         Player first = new Player("Same name");
         Player second = new Player("Same name");
-        Game game = new Game(new ArrayList<>(List.of(first, second)), testing.FixedDeck::create);
+        Game game = new Game(new ArrayList<>(List.of(first, second)));
         assertEquals(5, game.getStartingRow(first));
         assertEquals(0, game.getStartingRow(second));
         game.beginNextTurn();
@@ -36,7 +36,7 @@ class GameTest {
     @Test
     void undefinedOrientationDoesNotAuthorizePlacement() {
         Player first = new Player("First");
-        Game game = new Game(new ArrayList<>(List.of(first, new Player("Second"), new Player("Third"))), testing.FixedDeck::create);
+        Game game = new Game(new ArrayList<>(List.of(first, new Player("Second"), new Player("Third"))));
         game.dealInitialHands(36);
         Card selected = game.getHandCards(first).stream().filter(CharacterCard.class::isInstance).findFirst().orElseThrow();
         assertTrue(game.getCharacterPlacementDestinations(first, selected).isEmpty());
@@ -180,8 +180,7 @@ class GameTest {
     private static HandFixture dealtHands() {
         Player first = new Player("Player 1");
         Player second = new Player("Player 2");
-        Game game = new Game(new ArrayList<>(List.of(first, second)), testing.FixedDeck::create);
-        // All cards are dealt for deterministic type/name selection despite deck shuffling.
+        Game game = TestGames.withFixedDeck(first, second);
         game.dealInitialHands(36);
         return new HandFixture(game, first, second);
     }
@@ -211,7 +210,7 @@ class GameTest {
     void nextTurnResetsOnlyIncomingOwnersActionsAndRetainsCanonicalPlayers() {
         Player first = new Player("Player 1");
         Player second = new Player("Player 2");
-        Game game = new Game(new ArrayList<>(List.of(first, second)), testing.FixedDeck::create);
+        Game game = new Game(new ArrayList<>(List.of(first, second)));
         CharacterCard firstCharacter = new CharacterCard(first, "Aki", 200, 3);
         CharacterCard secondCharacter = new CharacterCard(second, "Kia", 200, 3);
         game.getBoard().playCard(0, 0, firstCharacter);
@@ -243,7 +242,7 @@ class GameTest {
     void finishingAnEmptyMatchReportsADraw() {
         Player first = new Player("Player 1");
         Player second = new Player("Player 2");
-        Game game = new Game(new ArrayList<>(List.of(first, second)), testing.FixedDeck::create);
+        Game game = new Game(new ArrayList<>(List.of(first, second)));
 
         GameResult result = game.finish();
 

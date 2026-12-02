@@ -14,7 +14,7 @@ public class ServerMain {
                 .mapToInt(arg -> Integer.parseInt(arg.substring(7))).findFirst().orElse(8080);
         ServerAppBuilder builder = new ServerAppBuilder();
         if (Arrays.asList(args).contains("--cast-demo")) {
-            builder.addMatch("MAIN", CastDemoGame.createResponseDemo());
+            builder.addMatch("MAIN", CastDemoGame.create());
         } else {
             new StartGameInteractor(new StartGameOutputBoundary() {
                 @Override public void presentGameStarted(Game game) { builder.addMatch("MAIN", game); }

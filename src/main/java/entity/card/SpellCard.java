@@ -6,7 +6,6 @@ public class SpellCard extends Card {
     private int range = 0;
     private int damage = 0;
     private boolean piercing = false;
-    private boolean stuns = false;
     private int AoE = 0;
     private int charges = 0;
 
@@ -37,10 +36,6 @@ public class SpellCard extends Card {
     public void setPiercing(boolean piercing) {
         this.piercing = piercing;
     }
-
-    public boolean stuns() {return stuns;}
-
-    public void setStuns(boolean stuns) {this.stuns = stuns;}
 
     public int getAoE() {
         return AoE;

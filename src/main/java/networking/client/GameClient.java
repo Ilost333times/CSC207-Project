@@ -39,12 +39,8 @@ public class GameClient extends WebSocketClient {
         try {
             Message message = codec.decode(raw);
             SwingUtilities.invokeLater(() -> {
-                try {
-                    if (message != null && message.type() != null && router.hasListener(message.type())) {
-                        router.dispatch(null, message);
-                    }
-                } catch (RuntimeException exception) {
-                    unavailable.accept("Could not handle the server message.");
+                if (message != null && message.type() != null && router.hasListener(message.type())) {
+                    router.dispatch(null, message);
                 }
             });
         } catch (RuntimeException exception) {

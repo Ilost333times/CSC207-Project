@@ -6,7 +6,6 @@ import adapters.viewmodel.GameViewModel.TileViewData;
 import view.GameArtwork.Portrait;
 
 import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
 import java.awt.Color;
@@ -77,10 +76,6 @@ final class BoardPanel extends JPanel {
     OptionalInt spellUnderPointer(Point position) {
         TileButton tile = tiles[position.y][position.x];
         return tile.pointer == null ? OptionalInt.empty() : OptionalInt.of(tile.spellAt(tile.pointer));
-    }
-
-    JComponent tileComponent(int x, int y) {
-        return tiles[y][x];
     }
 
     BoardEffects effects() {

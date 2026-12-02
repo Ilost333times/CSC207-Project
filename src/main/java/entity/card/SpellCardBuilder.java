@@ -34,11 +34,6 @@ public class SpellCardBuilder {
         return this;
     }
 
-    public SpellCardBuilder stuns() {
-        this.spellCard.setStuns(true);
-        return this;
-    }
-
     public SpellCard build() {
         return this.spellCard;
     }

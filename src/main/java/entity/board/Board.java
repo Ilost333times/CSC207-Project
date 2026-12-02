@@ -126,6 +126,58 @@ public class Board {
         return score;
     }
 
+    /// Make damage checks against everything that's in the explosion zone of the spell
+    /// @param x Explosion origin x
+    /// @param y Explosion origin y
+    /// @param spellCard Spell that has been cast
+    private void checkExplosion(int x, int y, SpellCard spellCard) {
+        // TODO: Implement this (May need to be an additional feature for later).
+
+    }
+
+    /// Step the spell cast's movement (part of Resolve Cast)
+    /// @param gridTransform The GridTransform that describes the position and direction of the spell in flight
+    /// @param spellCard The spell card that is being cast
+    /// @param traveled How far, in tiles this spell has traveled so far
+    private void stepSpell(GridTransform gridTransform, SpellCard spellCard, int traveled) {
+        int x = gridTransform.x();
+        int y = gridTransform.y();
+
+        // Do damage to any card that is present on this tile
+        CharacterCard characterCard = this.board[x][y].getCharacterCard();
+        if (characterCard != null) {
+            characterCard.takeDamage(spellCard.getDamage());
+
+            // Non-Piercing cards stop when hitting a character, so we return
+            if (!spellCard.isPiercing()) {
+                return;
+            }
+        }
+
+        // Respect Sorcery Card Shenanigans
+        SorceryCard sorceryCard = this.board[x][y].getSorceryCard();
+        if (sorceryCard != null) {
+            // Mirror reverses flight path and resets travel distance
+            if (sorceryCard.getName().equals("Mirror")) {
+                gridTransform = new GridTransform(x, y, Directions.reverse(gridTransform.direction()));
+                traveled = 0;
+            }
+        }
+
+        // Check if spell has reached the end of its flight
+        if (traveled >= spellCard.getRange()-1 && Directions.isDiagonal(gridTransform.direction())) {
+            // Diagonal flight goes 1 tile less far
+//            checkExplosion(x, y, spellCard);
+            return;
+        } else if (traveled >= spellCard.getRange() && !Directions.isDiagonal(gridTransform.direction())) {
+            // Non-diagonal flight
+//            checkExplosion(x, y, spellCard);
+            return;
+        }
+
+        stepSpell(gridTransform.step(), spellCard, traveled + 1);
+    }
+
     // Getters
     public Tile getTile(int x, int y) {
         return this.board[x][y];

@@ -13,19 +13,10 @@ public final class CastDemoGame {
     private CastDemoGame() { }
 
     public static Game create() {
-        return createWithHandSize(5);
-    }
-
-    /** Full demo hands guarantee that both players can try every reaction. */
-    public static Game createResponseDemo() {
-        return createWithHandSize(Integer.MAX_VALUE);
-    }
-
-    private static Game createWithHandSize(int handSize) {
         Player first = new Player("Player 1");
         Player second = new Player("Player 2");
         Game game = new Game(new ArrayList<>(List.of(first, second)));
-        game.dealInitialHands(handSize);
+        game.dealInitialHands(5);
         var board = game.getBoard();
         var characters = new CharacterCardFactory();
         var spells = new SpellCardFactory();
