@@ -1,7 +1,5 @@
 package adapters.data;
 
-import entity.board.Direction;
-import entity.board.BoardPosition;
 import usecase.castspell.CastOutputData;
 
 import java.util.List;
@@ -10,24 +8,16 @@ import java.util.List;
 public record MatchSnapshot(
         long revision, String localPlayer, String currentPlayer, boolean ready,
         List<TileData> board, List<CardData> hand, int drawCount,
-        List<CardData> discard, CastOutputData pendingCast, String castResponder, List<ReactionData> reactions) {
+        List<CardData> discard, CastOutputData pendingCast) {
     public MatchSnapshot {
         board = List.copyOf(board);
         hand = List.copyOf(hand);
         discard = List.copyOf(discard);
-        reactions = List.copyOf(reactions);
     }
 
-    public record TileData(int x, int y, CardData occupant, List<CardData> spells, Direction facing) {
-        public TileData(int x, int y, CardData occupant, List<CardData> spells) {
-            this(x, y, occupant, spells, null);
-        }
-
+    public record TileData(int x, int y, CardData occupant, List<CardData> spells) {
         public TileData { spells = List.copyOf(spells); }
     }
-
-    public record ReactionData(int id, String name, String owner, BoardPosition tile,
-                               Direction direction, Integer target, boolean negated) { }
 
     public enum Kind { CHARACTER, SPELL, SORCERY }
 

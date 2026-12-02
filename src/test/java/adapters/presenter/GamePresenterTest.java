@@ -5,6 +5,7 @@ import adapters.viewmodel.ViewState;
 import entity.Game;
 import entity.GameResult;
 import entity.Player;
+import entity.TestGames;
 import entity.card.CharacterCard;
 import entity.card.SpellCard;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class GamePresenterTest {
     private final Player player = new Player("Player 1");
     private final Player opponent = new Player("Player 2");
-    private final Game game = new Game(new ArrayList<>(List.of(player, opponent)), testing.FixedDeck::create);
+    private final Game game = TestGames.withFixedDeck(player, opponent);
     private final ViewState<GameViewModel> state = new ViewState<>(new GameViewModel("Player 1's turn", 42,
             GameViewModel.emptyBoard(), List.of(new GameViewModel.CardViewData("Hand", GameViewModel.CardType.SPELL, "Spell")),
             30, 2, new GameViewModel.CardViewData("Discard", GameViewModel.CardType.SORCERY, "Sorcery")));

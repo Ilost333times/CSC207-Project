@@ -65,12 +65,7 @@ public class CastController {
             selectedSpellIndex = null;
         }
         if (snapshot.pendingCast() != null) {
-            if (snapshot.localPlayer().equals(snapshot.castResponder())) {
-                presenter.presentCastReceived(snapshot.pendingCast());
-            } else {
-                presenter.presentCastWaiting(snapshot.pendingCast(), snapshot.castResponder(),
-                        snapshot.localPlayer().equals(snapshot.pendingCast().getPlayerName()));
-            }
+            presentCast(snapshot.pendingCast());
         } else if (!rejection.isEmpty()) {
             presenter.presentRequestNotAccepted(rejection);
         } else {
@@ -150,6 +145,7 @@ public class CastController {
                 && tile.occupant().kind() == MatchSnapshot.Kind.CHARACTER
                 && tile.occupant().hp() > 0
                 && tile.occupant().owner().equals(match.localPlayer())
+                && !tile.occupant().cast()
                 && !tile.spells().isEmpty()).toList();
     }
 

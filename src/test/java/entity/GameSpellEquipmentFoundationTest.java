@@ -19,7 +19,7 @@ class GameSpellEquipmentFoundationTest {
     private static final String PENDING_RULES = "Spell equipment for KO'd or revived characters awaits rule confirmation.";
     private final Player player = new Player("Local");
     private final Player opponent = new Player("Opponent");
-    private final Game game = new Game(new ArrayList<>(List.of(player, opponent)), testing.FixedDeck::create);
+    private final Game game = TestGames.withFixedDeck(player, opponent);
     private final CharacterCard target = new CharacterCard(player, "Aki", 200, 3);
     private SpellCard selected;
 

@@ -7,6 +7,8 @@ import adapters.viewmodel.ViewState;
 import app.demo.CastDemoGame;
 import entity.Game;
 import entity.board.Direction;
+import entity.card.CharacterCardFactory;
+import entity.card.SpellCardFactory;
 import frameworks.GameSnapshotReader;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,12 +82,50 @@ class CastControllerTest {
         assertTrue(sent.isEmpty());
     }
 
-    @Test void castActionRecordDoesNotInventAOncePerTurnRestriction() {
+    @Test void castCharacterIsRemovedAndCannotBeReselectedAfterResolution() {
+        controller.selectCharacter(2, 3);
+        controller.selectSpell(0);
         game.getBoard().getTile(2, 3).getCharacterCard().recordCast();
+        // Even a same-revision refresh must discard a selection that is no longer eligible.
+        controller.receiveMatch(new GameSnapshotReader(game).snapshot(game.getPlayers().getFirst(), 10, true));
+        assertTrue(controls.getState().characters().isEmpty());
+        assertNull(controls.getState().character());
+        assertNull(controls.getState().spell());
+        assertFalse(controls.getState().castEnabled());
+        controller.selectCharacter(2, 3);
+        controller.selectSpell(0);
+        controller.submitSelectedCast();
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test void anotherOwnedCharacterRemainsSelectableAfterTheFirstCasts() {
+        var player = game.getCurrentPlayer();
+        game.getBoard().playCard(1, 3, new CharacterCardFactory().create(player, "Cel"));
+        game.getBoard().playCard(1, 3, new SpellCardFactory().create(player, "Fireball"));
+        game.getBoard().getTile(2, 3).getCharacterCard().recordCast();
+        controller.receiveMatch(new GameSnapshotReader(game).snapshot(player, 11, true));
+        assertEquals(1, controls.getState().characters().size());
+        controller.selectCharacter(1, 3);
+        controller.selectSpell(0);
+        controller.submitSelectedCast();
+        assertEquals(1, sent.size());
+        assertEquals(1, sent.getFirst().getX());
+    }
+
+    @Test void characterBecomesSelectableAgainOnItsOwnersNextTurn() {
+        game.getBoard().getTile(2, 3).getCharacterCard().recordCast();
+        game.beginNextTurn();
         controller.receiveMatch(new GameSnapshotReader(game).snapshot(game.getPlayers().getFirst(), 11, true));
+        assertTrue(controls.getState().characters().isEmpty());
+        assertFalse(controls.getState().selectionEnabled());
+        game.beginNextTurn();
+        controller.receiveMatch(new GameSnapshotReader(game).snapshot(game.getPlayers().getFirst(), 12, true));
+        assertEquals(1, controls.getState().characters().size());
         controller.selectCharacter(2, 3);
         controller.selectSpell(0);
         assertTrue(controls.getState().castEnabled());
+        controller.submitSelectedCast();
+        assertEquals(1, sent.size());
     }
 
     @Test void replacingAnEquippedSpellClearsThePreviousSelection() {

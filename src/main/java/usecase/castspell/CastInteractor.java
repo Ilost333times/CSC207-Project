@@ -17,8 +17,8 @@ public class CastInteractor implements CastInputBoundary {
         this.outputBoundary = outputBoundary;
     }
 
-    // The view/controller supplies a valid character, equipped spell, and direction.
-    // The use case owns turn and pending-cast rules under the shared match lock.
+    // The view/controller supplies an equipped spell and direction.
+    // The use case owns turn, character eligibility, and pending-cast rules under the shared match lock.
     @Override
     public void execute(CastInputData inputData) {
         CastOutputData outputData = gameDataAccess.withGameLock(() -> prepareCast(inputData));
@@ -41,6 +41,18 @@ public class CastInteractor implements CastInputBoundary {
 
         Tile tile = gameDataAccess.getBoard().getTile(x, y);
         CharacterCard character = tile.getCharacterCard();
+        if (character == null) {
+            throw new IllegalStateException("There is no character on the selected tile.");
+        }
+        if (character.getOwner() != currentPlayer) {
+            throw new IllegalStateException("The selected character does not belong to the current player.");
+        }
+        if (character.getHP() <= 0) {
+            throw new IllegalStateException("A knocked-out character cannot cast.");
+        }
+        if (character.hasCastThisTurn()) {
+            throw new IllegalStateException("This character has already cast this turn.");
+        }
         SpellCard spell = tile.getSpells().get(spellIndex);
 
         PendingCast pendingCast = new PendingCast(

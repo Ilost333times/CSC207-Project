@@ -17,14 +17,13 @@ Use JDK 21 or newer and reload the Maven project if IntelliJ requests it.
    You can also click C4 on the board to select Aki.
 5. Click **Cast spell**. The caster sees a waiting message; the other window shows
    the spell and direction and indicates that a response is required.
-6. To try a reflection, cast **UP** and have **Player 2** select **Mirror** from
-   their hand, click **C3**, select a facing, and click **Place Mirror**. **Player 1**
-   can place another Mirror or click **Pass** to play the flight animation.
-7. Close both windows to stop the demo server. Run again for a fresh scenario.
+6. Close both windows to stop the demo server. Run again for a fresh scenario.
 
 The prepared board belongs to `CastDemoGame`; it is not the normal game's initial
-board. The demo deals the full deck to each player so both have Mirrors.
-Pass is enabled for the player who has the current response window.
+board. It makes Cast testable while the team's Play Card flow is being integrated.
+The demo intentionally remains at the pending-cast stage until Cast Response and
+Resolve Cast are connected. The Pass button is disabled because those actions
+are separate teammates' use cases.
 
 ### Two devices
 
@@ -64,7 +63,7 @@ client entry point uses a server address and room code.
 | Presentation data | `CastControlsViewModel`, `CastViewModel`, `GameViewModel`, `ViewState` | Describe controls, cast status, and board/hand state; notify the view when values change. |
 | Shared adapter data | `MatchSnapshot`, `CastControlsData` | Carry copied match values and unformatted selection state. They never expose the live `Game`. |
 | Data access implementation | `GameCastDataAccess`, `GameSnapshotReader` | Read/write the same server game and copy it into network-safe values. |
-| Network implementations | `GameClient`, `GameServer`, `GameRoom`, `RoomManager` | Encode/decode, send/receive, assign connections to matches, and serialize actions on each game's lock. |
+| Network implementations | `CastNetworkInput`, `CastNetworkOutput`, `GameClient`, `GameServer`, `GameRoom`, `RoomManager` | Encode/decode, send/receive, assign connections to matches, and serialize actions on each game's lock. |
 | Swing | `GameView`, `BoardPanel`, `CastControlsPanel` | Render states and forward user gestures to the controller. |
 | Composition roots | `ClientAppBuilder`, `ServerAppBuilder`, entry-point classes | Construct concrete objects and inject them through the interfaces. |
 
@@ -74,11 +73,11 @@ The runtime flow below is **not** the source dependency direction:
 sequenceDiagram
     participant View as GameView / CastControlsPanel
     participant Controller as CastController
-    participant Client as Client send lambda / GameClient
+    participant Client as CastNetworkInput / GameClient
     participant Room as GameServer / GameRoom
     participant Cast as CastInteractor
     participant Data as GameCastDataAccess / Game
-    participant Output as Server broadcast lambda
+    participant Output as CastNetworkOutput
     participant UI as Both clients' Presenters / ViewStates
     View->>Controller: Character, spell index, direction, submit
     Controller->>Client: CastInputBoundary.execute(input)
@@ -92,16 +91,17 @@ sequenceDiagram
     UI->>View: Notify updated ViewModels
 ```
 
-`CastInteractor` depends on `CastGameDataAccess` and `CastOutputBoundary`.
-`ServerAppBuilder.addMatch()` supplies the concrete data access and a lambda
-that encodes and broadcasts the cast result.
+`CastInteractor` depends on `CastGameDataAccess` and `CastOutputBoundary`, **not**
+on `GameCastDataAccess` or `CastNetworkOutput`. Those concrete outer classes
+implement the interfaces defined by the use-case layer. This is dependency
+inversion; moving a class to a differently named package alone would not provide it.
 
-`ClientAppBuilder.build()` supplies a `CastInputBoundary` lambda that forwards
-the request over the socket. The server uses `CastInteractor` as its
-implementation of that same input boundary.
+Both `CastInteractor` and `CastNetworkInput` implement `CastInputBoundary` for
+different runtime locations. On the client, that interface forwards the request.
+On the server, the same interface executes the actual use case.
 
-`CastPresenter` receives the decoded server output on the client through
-`CastController`.
+`CastPresenter` receives the decoded server output on the client. It is not the
+server's output-boundary implementation: `CastNetworkOutput` has that role.
 `CastViewModel` contains status text; `CastControlsViewModel` contains selectable
 options and enabled flags; `GameViewModel` contains the board and the local hand.
 `GameView` listens to all three `ViewState` instances.
@@ -114,16 +114,19 @@ concrete classes because it assembles the application.
 
 - The controller enables Cast only when both players are connected, it is the
   local player's turn, and no cast is being submitted or awaiting resolution.
-- Character choices are alive, locally owned characters with equipped spells.
+- Character choices are alive, locally owned characters with equipped spells
+  that have not cast this turn.
   Each spell retains its actual list index, including when names are duplicated.
 - The controller locks submission before sending. A network failure disables
   the controls until reconnection.
 - A match revision accompanies every request. `GameRoom` checks connection
   readiness, membership, and message revision, then supplies the connection's
   canonical player name. `CastInteractor` enforces the current-player and
-  no-pending-cast rules before saving, recording, or sending. These rules also
-  apply when the use case is called without a network room. The interactor still
-  assumes a valid character, equipped spell, and direction from the controller.
+  no-pending-cast rules and checks that the selected character exists, belongs
+  to the current player, has positive HP, and has not cast this turn before
+  saving, recording, or sending. These rules also apply when the use case is
+  called without a network room. The interactor still assumes valid coordinates,
+  an equipped spell index, and a direction from the controller.
 - `CastController.submitSelectedCast()` is the single UI submission entry point.
   It always includes the latest match revision. The old positional `execute(...)`
   entry point and implicit revision constructor have been removed.
@@ -145,8 +148,11 @@ concrete classes because it assembles the application.
   Clearing it removes only the Cast restriction. An independent restriction set
   through `setOrdinaryCardPlayAllowed(false)` remains in effect until explicitly
   released. The snapshot reader uses the shared `getHandCards(Player)` API.
-- `recordCast()` records an action; it does not impose an extra once-per-turn rule.
-  `beginNextTurn()` resets the new current player's action flags.
+- `recordCast()` records an action. The Cast use case allows each character to
+  cast once per turn; other eligible characters may still cast after resolution.
+  Clearing a pending cast does not reset that action record. `beginNextTurn()`
+  resets the new current player's action flags, restoring casting eligibility
+  when the character's owner's next turn begins.
 - A disconnected client receives a fresh pending intent after rejoining. The
   server does not undo an accepted cast because an output connection closed.
 - The snapshot includes the receiving player's hand only. It contains no mutable
@@ -181,27 +187,14 @@ synchronized (existingGame) {
 }
 ```
 
-Cast Response and Resolve Cast are registered by `ServerAppBuilder.addMatch()`.
-The response handler places the exact selected Mirror, changes the responder,
-and publishes `MATCH_STATE` to both clients. Resolve Cast clears the pending
-intent after flight-path damage and broadcasts the ordered flight before the
-final snapshot. Swing applies that snapshot after playback. End Turn remains
-responsible for calling `existingGame.beginNextTurn()` at its turn transition.
+Resolve Cast clears `existingGame.clearPendingCast()` after completing its own
+response/effect rules. End Turn calls `existingGame.beginNextTurn()` at the proper
+turn transition. Neither happens automatically in the Cast use case.
 
-## Redirect and Deflect
-
-During a response, select **Redirect** in hand, choose a new direction, and
-confirm. Both clients show the current Redirect to the left of the board and
-update the casting arrow. The newest active Redirect takes precedence.
-
-Select **Deflect** and pick an active Sorcery from the target list. This can
-include a board Mirror, the current Redirect, or another Deflect. Negated
-cards are greyed out. Deflect appears beside the inspection panel, and hovering
-over it draws an arrow to its displayed target. Countering a Deflect restores
-its target if no other Deflect still counters it. If a Redirect is negated,
-the prior active Redirect or the original casting direction takes effect.
-Mirrors persist after the cast. Redirect and Deflect go to their owners'
-discard piles after resolution.
+Publishing a snapshot with no pending cast clears the cast notification and
+re-enables controls if the current player can act. Publishing a turn change
+updates which client may select Cast. The integration tests simulate these two
+teammate hooks; they do not implement the missing rules.
 
 ## Verification
 

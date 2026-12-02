@@ -1,9 +1,6 @@
 package app;
 
 import adapters.controller.CastController;
-import adapters.controller.CastDeliveryException;
-import adapters.controller.CastResponseController;
-import adapters.controller.ResolveCastController;
 import adapters.controller.ConfirmMoveController;
 import adapters.controller.PlayCardController;
 import adapters.data.MatchSnapshot;
@@ -24,6 +21,7 @@ import java.util.Objects;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import networking.MessageRouter;
+import networking.client.CastNetworkInput;
 import networking.client.GameClient;
 import networking.protocol.MessageCodec;
 import networking.protocol.MessageType;
@@ -31,7 +29,6 @@ import usecase.confirmmove.ConfirmMoveInteractor;
 import usecase.playcard.PlayCardInteractor;
 import view.GameView;
 import usecase.castspell.CastOutputData;
-import usecase.resolvecast.ResolveCastResult;
 
 public final class ClientAppBuilder {
     public record Connection(GameClient client, CastController controller,
@@ -40,10 +37,6 @@ public final class ClientAppBuilder {
                              ViewState<CastControlsViewModel> controlsState) { }
 
     public Connection build(URI address, String roomCode) {
-        return build(address, roomCode, null);
-    }
-
-    Connection build(URI address, String roomCode, GameView view) {
         var gameState = new ViewState<>(GameViewModel.empty().withGameStatus("Connecting..."));
         var castState = new ViewState<>(CastViewModel.idle());
         var controlsState = new ViewState<>(CastControlsViewModel.empty());
@@ -51,46 +44,11 @@ public final class ClientAppBuilder {
         var matchPresenter = new MatchPresenter(gameState);
         MessageRouter<Void> router = new MessageRouter<>();
         GameClient client = new GameClient(address, router);
-        MessageCodec codec = new MessageCodec();
-        CastController controller = new CastController(
-                input -> sendAction(client, codec, MessageType.CAST_SPELL, input), castPresenter);
-        if (view != null) {
-            view.bindCastReaction(
-                    new CastResponseController(input -> sendAction(client, codec, MessageType.RESPOND_TO_SPELL, input)),
-                    new ResolveCastController(input -> sendAction(client, codec, MessageType.RESOLVE_CAST, input)));
-        }
-
-        // Keep the pre-hit board visible and its actions locked until playback finishes.
-        class MatchUpdates {
-            boolean animating;
-            MatchSnapshot deferred;
-
-            void accept(MatchSnapshot snapshot) {
-                if (animating) {
-                    deferred = snapshot;
-                    return;
-                }
-                matchPresenter.present(snapshot);
-                controller.receiveMatch(snapshot);
-                if (view != null) view.renderCastReaction(matchPresenter.castReaction(snapshot));
-            }
-
-            void animate(ResolveCastResult result) {
-                if (view == null) return;
-                animating = true;
-                view.animateCastResolution(result, () -> {
-                    animating = false;
-                    if (deferred != null) {
-                        MatchSnapshot snapshot = deferred;
-                        deferred = null;
-                        accept(snapshot);
-                    }
-                });
-            }
-        }
-        var updates = new MatchUpdates();
-        router.register(MessageType.MATCH_STATE, MatchSnapshot.class, (context, snapshot) -> updates.accept(snapshot));
-        router.register(MessageType.RESOLVE_CAST, ResolveCastResult.class, (context, result) -> updates.animate(result));
+        CastController controller = new CastController(new CastNetworkInput(client::send), castPresenter);
+        router.register(MessageType.MATCH_STATE, MatchSnapshot.class, (context, snapshot) -> {
+            matchPresenter.present(snapshot);
+            controller.receiveMatch(snapshot);
+        });
         router.register(MessageType.CAST_SPELL, CastOutputData.class,
                 (context, output) -> controller.receiveCast(output));
         router.register(MessageType.REQUEST_REJECTED, String.class,
@@ -100,35 +58,23 @@ public final class ClientAppBuilder {
         client.setConnectionListeners(() -> {
             controller.connected();
             try {
-                client.send(codec.encode(MessageType.JOIN_ROOM, roomCode));
+                client.send(new MessageCodec().encode(MessageType.JOIN_ROOM, roomCode));
             } catch (RuntimeException exception) {
                 controller.disconnected("Could not join the match. Reopen the client to reconnect.");
             }
         }, reason -> {
-            updates.deferred = null;
-            updates.animating = false;
             controller.disconnected(reason);
-            if (view != null) view.clearCastReaction();
             gameState.setState(gameState.getState().withGameStatus("Disconnected"));
         });
         return new Connection(client, controller, gameState, castState, controlsState);
-    }
-
-    private static void sendAction(GameClient client, MessageCodec codec, MessageType type, Object input) {
-        String message = codec.encode(type, input);
-        try {
-            client.send(message);
-        } catch (RuntimeException exception) {
-            throw new CastDeliveryException(exception);
-        }
     }
 
     public JFrame showWindow(URI address, String roomCode) {
         if (!SwingUtilities.isEventDispatchThread()) {
             throw new IllegalStateException("Create the game window on the event dispatch thread.");
         }
+        Connection connection = build(address, roomCode);
         GameView view = new GameView();
-        Connection connection = build(address, roomCode, view);
         view.bindCastController(connection.controller());
         connection.gameState().addPropertyChangeListener(view);
         connection.castState().addPropertyChangeListener(view);
@@ -145,7 +91,6 @@ public final class ClientAppBuilder {
         frame.setLocationByPlatform(true);
         frame.addWindowListener(new WindowAdapter() {
             @Override public void windowClosed(WindowEvent event) {
-                view.clearCastReaction();
                 connection.gameState().removePropertyChangeListener(view);
                 connection.castState().removePropertyChangeListener(view);
                 connection.controlsState().removePropertyChangeListener(view);

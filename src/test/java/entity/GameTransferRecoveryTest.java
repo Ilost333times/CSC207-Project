@@ -33,7 +33,7 @@ class GameTransferRecoveryTest {
             throws Exception {
         Player player = new Player("Player 1");
         Player opponent = new Player("Player 2");
-        Game game = new Game(new ArrayList<>(List.of(player, opponent)), testing.FixedDeck::create);
+        Game game = TestGames.withFixedDeck(player, opponent);
         game.dealInitialHands(36);
         List<Card> originalHand = game.getHandCards(player);
         List<Card> opponentHand = game.getHandCards(opponent);
@@ -105,7 +105,7 @@ class GameTransferRecoveryTest {
     @MethodSource("interactorFailures")
     void interactorReportsOneFailureAfterPartialRemovalAndRestoresState(String type, boolean hasMessage) throws Exception {
         Player player = new Player("Player 1");
-        Game game = new Game(new ArrayList<>(List.of(player, new Player("Player 2"))), testing.FixedDeck::create);
+        Game game = TestGames.withFixedDeck(player, new Player("Player 2"));
         game.dealInitialHands(36);
         List<Card> originalHand = game.getHandCards(player);
         Card selected = originalHand.stream().filter(card -> type.equals("character")
@@ -163,7 +163,7 @@ class GameTransferRecoveryTest {
     @ValueSource(strings = {"character", "spell"})
     void concurrentRequestsForOneCanonicalCardCanOnlyTransferItOnce(String type) throws Exception {
         Player player = new Player("Player 1");
-        Game game = new Game(new ArrayList<>(List.of(player, new Player("Player 2"))), testing.FixedDeck::create);
+        Game game = TestGames.withFixedDeck(player, new Player("Player 2"));
         game.dealInitialHands(36);
         List<Card> before = game.getHandCards(player);
         Card selected = before.stream().filter(card -> type.equals("character")
@@ -210,7 +210,7 @@ class GameTransferRecoveryTest {
     @Test
     void unversionedHandIndexResolvesTheCurrentCardAndCannotIdentifyAnOldSelection() throws Exception {
         Player player = new Player("Player 1");
-        Game game = new Game(new ArrayList<>(List.of(player, new Player("Player 2"))), testing.FixedDeck::create);
+        Game game = TestGames.withFixedDeck(player, new Player("Player 2"));
         game.dealInitialHands(36);
         var original = game.getHandCards(player);
         Card character = original.stream().filter(CharacterCard.class::isInstance).findFirst().orElseThrow();

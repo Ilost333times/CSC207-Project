@@ -40,7 +40,7 @@ public class CastPresenter {
             case SUBMITTING -> "Waiting for the server...";
             case PENDING_CAST -> "A cast is awaiting response or resolution.";
             case OPPONENT_TURN -> "Waiting for your turn.";
-            case NO_CHARACTER -> "No active character has an equipped spell.";
+            case NO_CHARACTER -> "No character is available to cast this turn.";
             case READY -> "Select your character, an equipped spell, and a direction.";
         };
         controls.setState(new CastControlsViewModel(characters,
@@ -79,15 +79,6 @@ public class CastPresenter {
                 true,
                 false
         ));
-    }
-
-    public void presentCastWaiting(CastOutputData output, String responder, boolean localCaster) {
-        if (localCaster) {
-            presentCastSent(output);
-        } else {
-            viewState.setState(new CastViewModel(
-                    "Waiting for " + responder + " to respond to " + output.getSpellName() + ".", true, false));
-        }
     }
 
     public void presentCastReceived(CastOutputData outputData) {

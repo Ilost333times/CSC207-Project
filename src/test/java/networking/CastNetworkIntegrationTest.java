@@ -1,5 +1,6 @@
 package networking;
 
+import adapters.data.MatchSnapshot;
 import adapters.viewmodel.ViewState;
 import app.ClientAppBuilder;
 import app.ClientAppBuilder.Connection;
@@ -7,6 +8,7 @@ import app.ServerAppBuilder;
 import app.demo.CastDemoGame;
 import entity.Game;
 import entity.board.Direction;
+import networking.client.GameClient;
 import networking.protocol.MessageCodec;
 import networking.protocol.MessageType;
 import networking.server.GameRoom;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import usecase.castspell.CastInputData;
+import usecase.castspell.CastOutputData;
 
 import javax.swing.SwingUtilities;
 import java.beans.PropertyChangeListener;
@@ -143,6 +146,69 @@ class CastNetworkIntegrationTest {
         assertTrue(replacement.gameState().getState().gameStatus().startsWith("Player 2"));
         assertTrue(replacement.castState().getState().statusMessage().contains("Fireball"));
         assertFalse(replacement.controlsState().getState().castEnabled());
+    }
+
+    @Test void directRepeatWithLatestRevisionIsRejectedUntilTheNextOwnTurn() throws Exception {
+        var snapshots = new ViewState<>(new MatchSnapshot(-1, "", "", false,
+                List.of(), List.of(), 0, List.of(), null));
+        var receipts = new ViewState<>(0);
+        var rejections = new ViewState<>("");
+        var router = new MessageRouter<Void>();
+        router.register(MessageType.MATCH_STATE, MatchSnapshot.class,
+                (context, snapshot) -> snapshots.setState(snapshot));
+        router.register(MessageType.CAST_SPELL, CastOutputData.class,
+                (context, output) -> receipts.setState(receipts.getState() + 1));
+        router.register(MessageType.REQUEST_REJECTED, String.class,
+                (context, reason) -> rejections.setState(reason));
+        GameClient first = new GameClient(address, router);
+        MessageCodec codec = new MessageCodec();
+        try {
+            assertTrue(first.connectBlocking(5, TimeUnit.SECONDS));
+            first.send(codec.encode(MessageType.JOIN_ROOM, "MAIN"));
+            await(snapshots, snapshot -> snapshot.localPlayer().equals("Player 1"));
+            Connection second = connect("MAIN");
+            await(snapshots, MatchSnapshot::ready);
+
+            first.send(codec.encode(MessageType.CAST_SPELL, new CastInputData(
+                    "Player 1", 2, 3, 0, Direction.RIGHT, snapshots.getState().revision())));
+            await(snapshots, snapshot -> snapshot.pendingCast() != null);
+            assertEquals(1, receipts.getState());
+            long castRevision = snapshots.getState().revision();
+            synchronized (game) {
+                game.clearPendingCast();
+                room.publishState();
+            }
+            await(snapshots, snapshot -> snapshot.revision() > castRevision && snapshot.pendingCast() == null);
+            await(second.castState(), state -> !state.castPending());
+
+            // Bypass the UI with a fresh revision and a different equipped spell.
+            long resolvedRevision = snapshots.getState().revision();
+            first.send(codec.encode(MessageType.CAST_SPELL, new CastInputData(
+                    "Player 1", 2, 3, 1, Direction.LEFT, resolvedRevision)));
+            await(rejections, reason -> reason.startsWith("The request was not accepted."));
+            synchronized (game) {
+                assertNull(game.getPendingCast());
+                assertTrue(game.getBoard().getTile(2, 3).getCharacterCard().hasCastThisTurn());
+                assertTrue(game.isOrdinaryCardPlayAllowed());
+            }
+            assertEquals(1, receipts.getState());
+            assertFalse(second.castState().getState().castPending());
+
+            synchronized (game) {
+                game.beginNextTurn();
+                game.beginNextTurn();
+                room.publishState();
+            }
+            await(snapshots, snapshot -> snapshot.revision() > resolvedRevision);
+            first.send(codec.encode(MessageType.CAST_SPELL, new CastInputData(
+                    "Player 1", 2, 3, 1, Direction.LEFT, snapshots.getState().revision())));
+            await(snapshots, snapshot -> snapshot.pendingCast() != null);
+            await(second.castState(), state -> state.responseRequired());
+            assertEquals(2, receipts.getState());
+            assertEquals(1, snapshots.getState().pendingCast().getSpellIndex());
+        } finally {
+            first.closeBlocking();
+        }
     }
 
     @Test void thirdPlayerAndUnknownRoomReceiveVisibleRejection() throws Exception {
