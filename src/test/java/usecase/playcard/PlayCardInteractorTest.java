@@ -2,6 +2,7 @@ package usecase.playcard;
 
 import entity.Game;
 import entity.Player;
+import entity.TestGames;
 import entity.board.BoardPosition;
 import entity.card.Card;
 import entity.card.CharacterCard;
@@ -30,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PlayCardInteractorTest {
     private final Player player = new Player("Player 1");
     private final Player opponent = new Player("Player 2");
-    private final Game game = new Game(new ArrayList<>(List.of(player, opponent)));
+    private final Game game = TestGames.withFixedDeck(player, opponent);
     private final RecordingPresenter presenter = new RecordingPresenter();
 
     @BeforeEach

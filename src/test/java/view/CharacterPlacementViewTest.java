@@ -7,6 +7,7 @@ import adapters.viewmodel.ViewState;
 import app.ClientAppBuilder;
 import entity.Game;
 import entity.Player;
+import entity.TestGames;
 import entity.board.BoardPosition;
 import entity.card.Card;
 import entity.card.CharacterCard;
@@ -47,7 +48,7 @@ class CharacterPlacementViewTest {
         SwingUtilities.invokeAndWait(() -> {
             player = new Player("Player 1");
             opponent = new Player("Player 2");
-            game = new Game(new ArrayList<>(List.of(player, opponent)));
+            game = TestGames.withFixedDeck(player, opponent);
             game.dealInitialHands(36);
             boardCharacter = new CharacterCard(player, "Cel", 150, 4);
             game.getBoard().playCard(2, 2, boardCharacter);

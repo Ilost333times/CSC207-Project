@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 
 public class Game {
     private Board board;
@@ -32,6 +33,10 @@ public class Game {
     /// Initializes a new Game
     /// @param playerNames An ArrayList of the names of the players that will be playing this game
     public Game(ArrayList<Player> playerNames) {
+        this(playerNames, DeckFactory::createDeck);
+    }
+
+    Game(ArrayList<Player> playerNames, Function<Player, Deck> deckFactory) {
         board = new Board();
         drawPiles = new HashMap<>();
         discardPiles = new HashMap<>();
@@ -47,7 +52,7 @@ public class Game {
             handPiles.put(player, new Deck());
 
             // The only non-empty deck should be the draw pile deck
-            drawPiles.put(player, DeckFactory.createDeck(player));
+            drawPiles.put(player, deckFactory.apply(player));
         }
     }
 

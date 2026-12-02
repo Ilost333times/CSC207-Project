@@ -180,8 +180,7 @@ class GameTest {
     private static HandFixture dealtHands() {
         Player first = new Player("Player 1");
         Player second = new Player("Player 2");
-        Game game = new Game(new ArrayList<>(List.of(first, second)));
-        // All cards are dealt for deterministic type/name selection despite deck shuffling.
+        Game game = TestGames.withFixedDeck(first, second);
         game.dealInitialHands(36);
         return new HandFixture(game, first, second);
     }

@@ -7,6 +7,7 @@ import adapters.viewmodel.ViewState;
 import app.ClientAppBuilder;
 import entity.Game;
 import entity.Player;
+import entity.TestGames;
 import entity.board.BoardPosition;
 import entity.card.Card;
 import entity.card.CharacterCard;
@@ -53,7 +54,7 @@ class SpellEquipmentViewTest {
             player = new Player("Local");
             opponent = new Player("Opponent");
             actor = player;
-            game = new Game(new ArrayList<>(List.of(player, opponent)));
+            game = TestGames.withFixedDeck(player, opponent);
             game.dealInitialHands(36);
             aki = new CharacterCard(player, "Aki", 200, 3);
             cel = new CharacterCard(player, "Cel", 150, 4);

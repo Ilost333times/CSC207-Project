@@ -3,6 +3,7 @@ package usecase.playcard;
 import adapters.controller.PlayCardController;
 import entity.Game;
 import entity.Player;
+import entity.TestGames;
 import entity.board.BoardPosition;
 import entity.card.Card;
 import entity.card.CharacterCard;
@@ -29,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SpellEquipmentInteractorTest {
     private final Player player = new Player("Local");
     private final Player opponent = new Player("Opponent");
-    private final Game game = new Game(new ArrayList<>(List.of(player, opponent)));
+    private final Game game = TestGames.withFixedDeck(player, opponent);
     private final CharacterCard target = new CharacterCard(player, "Aki", 200, 3);
     private final List<PlayCardOutputData> successes = new ArrayList<>();
     private final List<String> failures = new ArrayList<>();
