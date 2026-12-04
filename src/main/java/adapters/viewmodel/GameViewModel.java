@@ -17,7 +17,9 @@ public record GameViewModel(
         int discardCount,
         CardViewData topDiscard,
         long movementRevision,
-        String moveFeedback
+        String moveFeedback,
+        boolean gameOver,
+        boolean castPending
 ) {
     public static final int BOARD_SIZE = 6;
 
@@ -32,6 +34,20 @@ public record GameViewModel(
     }
 
     /** Preserves existing callers, including the menu/artwork preview. */
+    public GameViewModel(String gameStatus, int remainingTurnSeconds, List<TileViewData> board,
+                         List<CardViewData> hand, int drawCount, int discardCount, CardViewData topDiscard,
+                         long movementRevision, String moveFeedback, boolean gameOver) {
+        this(gameStatus, remainingTurnSeconds, board, hand, drawCount, discardCount, topDiscard,
+                movementRevision, moveFeedback, gameOver, false);
+    }
+
+    public GameViewModel(String gameStatus, int remainingTurnSeconds, List<TileViewData> board,
+                         List<CardViewData> hand, int drawCount, int discardCount, CardViewData topDiscard,
+                         long movementRevision, String moveFeedback) {
+        this(gameStatus, remainingTurnSeconds, board, hand, drawCount, discardCount, topDiscard,
+                movementRevision, moveFeedback, false);
+    }
+
     public GameViewModel(String gameStatus, int remainingTurnSeconds, List<TileViewData> board,
                          List<CardViewData> hand, int drawCount, int discardCount, CardViewData topDiscard) {
         this(gameStatus, remainingTurnSeconds, board, hand, drawCount, discardCount, topDiscard, 0, "");
@@ -57,12 +73,22 @@ public record GameViewModel(
 
     public GameViewModel withRemainingTurnSeconds(int seconds) {
         return new GameViewModel(gameStatus, seconds, board, hand, drawCount, discardCount, topDiscard,
-                movementRevision, moveFeedback);
+                movementRevision, moveFeedback, gameOver, castPending);
     }
 
     public GameViewModel withGameStatus(String status) {
         return new GameViewModel(status, remainingTurnSeconds, board, hand, drawCount, discardCount, topDiscard,
-                movementRevision, moveFeedback);
+                movementRevision, moveFeedback, gameOver, castPending);
+    }
+
+    public GameViewModel withGameOver(boolean ended) {
+        return new GameViewModel(gameStatus, remainingTurnSeconds, board, hand, drawCount, discardCount, topDiscard,
+                movementRevision, moveFeedback, ended, castPending);
+    }
+
+    public GameViewModel withCastPending(boolean pending) {
+        return new GameViewModel(gameStatus, remainingTurnSeconds, board, hand, drawCount, discardCount, topDiscard,
+                movementRevision, moveFeedback, gameOver, pending);
     }
 
     /** Presentation invalidation only: this is not an authoritative game/network revision. */
@@ -73,7 +99,7 @@ public record GameViewModel(
     /** Publishes one immutable board/hand snapshot and invalidates either interaction mode. */
     public GameViewModel withGameUpdate(List<TileViewData> updatedBoard, List<CardViewData> updatedHand, String feedback) {
         return new GameViewModel(gameStatus, remainingTurnSeconds, updatedBoard, updatedHand, drawCount,
-                discardCount, topDiscard, movementRevision + 1, feedback);
+                discardCount, topDiscard, movementRevision + 1, feedback, gameOver, castPending);
     }
 
     /** A tile may have an occupant and attached spells controlled by either player. */

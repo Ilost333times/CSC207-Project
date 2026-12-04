@@ -18,8 +18,11 @@ public class EndGameInteractor implements EndGameInputBoundary {
             return;
         }
         try {
-            GameResult result = game.finish();
-            game.markFinished();
+            GameResult result;
+            synchronized (game) {
+                result = game.finish();
+                game.markFinished();
+            }
             presenter.presentGameEnded(result);
         } catch (Exception e) {
             String message = e.getMessage();

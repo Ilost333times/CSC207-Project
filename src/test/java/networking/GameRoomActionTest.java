@@ -16,6 +16,8 @@ import networking.protocol.MessageType;
 import networking.server.GameRoom;
 import org.java_websocket.WebSocket;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -118,6 +120,55 @@ class GameRoomActionTest {
             assertNull(snapshot(probe).pendingCast());
             assertNull(snapshot(probe).castResponder());
         }
+    }
+
+    @ParameterizedTest @ValueSource(booleans = {false, true})
+    void rejectsWrongResponderWithFreshRevisionAndAllowsTheNewResponderAfterReaction(boolean useMirror) {
+        var responseGame = CastDemoGame.createResponseDemo();
+        var builder = new ServerAppBuilder();
+        builder.addMatch("AUTH", responseGame);
+        var server = builder.build(0);
+        var first = new SocketProbe();
+        var second = new SocketProbe();
+        server.onMessage(first.socket, codec.encode(MessageType.JOIN_ROOM, "AUTH"));
+        server.onMessage(second.socket, codec.encode(MessageType.JOIN_ROOM, "AUTH"));
+        server.onMessage(first.socket, codec.encode(MessageType.CAST_SPELL,
+                new CastInputData("Player 1", 2, 3, 0, Direction.RIGHT, revision(first))));
+        var pending = responseGame.getPendingCast();
+        var target = responseGame.getBoard().getTile(3, 3).getCharacterCard();
+        int hp = target.getHP();
+        var hand = responseGame.getHandCards(responseGame.getPlayers().getLast());
+        long version = revision(first);
+        long results = first.messages.stream().map(codec::decode)
+                .filter(message -> message.type() == MessageType.RESOLVE_CAST).count();
+
+        String unauthorized = useMirror ? codec.encode(MessageType.RESPOND_TO_SPELL,
+                new CastResponseInput(handIndex(second, "Mirror"), 2, 2, Direction.UP, version))
+                : codec.encode(MessageType.RESOLVE_CAST, new ResolveCastInput(version));
+        server.onMessage(first.socket, unauthorized);
+
+        assertEquals(MessageType.REQUEST_REJECTED,
+                codec.decode(first.messages.get(first.messages.size() - 2)).type());
+        assertEquals(version, revision(first));
+        assertSame(pending, responseGame.getPendingCast());
+        assertSame(responseGame.getPlayers().getLast(), responseGame.getCastResponder());
+        assertEquals(hand, responseGame.getHandCards(responseGame.getPlayers().getLast()));
+        assertEquals(hp, target.getHP());
+        assertNull(responseGame.getBoard().getTile(2, 2).getSorceryCard());
+        assertEquals(results, first.messages.stream().map(codec::decode)
+                .filter(message -> message.type() == MessageType.RESOLVE_CAST).count());
+
+        server.onMessage(second.socket, codec.encode(MessageType.RESPOND_TO_SPELL,
+                new CastResponseInput(handIndex(second, "Mirror"), 2, 2, Direction.UP, revision(second))));
+        assertSame(responseGame.getPlayers().getFirst(), responseGame.getCastResponder());
+        long afterReaction = revision(second);
+        server.onMessage(second.socket, codec.encode(MessageType.RESOLVE_CAST, new ResolveCastInput(afterReaction)));
+        assertEquals(afterReaction, revision(second));
+        assertSame(pending, responseGame.getPendingCast());
+        server.onMessage(first.socket, codec.encode(MessageType.RESOLVE_CAST, new ResolveCastInput(revision(first))));
+        assertNull(responseGame.getPendingCast());
+        assertEquals(afterReaction + 1, revision(first));
+        assertNull(snapshot(second).pendingCast());
     }
 
     private int handIndex(SocketProbe probe, String name) {

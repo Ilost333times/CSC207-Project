@@ -27,6 +27,11 @@ public class InMemoryCastGameDataAccess implements CastGameDataAccess {
     }
 
     @Override
+    public boolean isGameOver() {
+        return false;
+    }
+
+    @Override
     public Player getCurrentPlayer() {
         return currentPlayer;
     }

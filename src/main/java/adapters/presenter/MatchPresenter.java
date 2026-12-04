@@ -19,7 +19,7 @@ public final class MatchPresenter {
     public MatchPresenter(ViewState<GameViewModel> state) { this.state = state; }
 
     public void present(MatchSnapshot snapshot) {
-        String status = !snapshot.ready() ? "Waiting for the other player"
+        String status = snapshot.gameOver() ? "Game over" : !snapshot.ready() ? "Waiting for the other player"
                 : snapshot.localPlayer().equals(snapshot.currentPlayer())
                 ? "Your turn" : snapshot.currentPlayer() + "'s turn";
         var board = snapshot.board().stream().map(tile -> new TileViewData(
@@ -30,7 +30,8 @@ public final class MatchPresenter {
         state.setState(new GameViewModel(snapshot.localPlayer() + " · " + status,
                 0, board, snapshot.hand().stream().map(this::card).toList(),
                 snapshot.drawCount(), discard.size(),
-                discard.isEmpty() ? null : card(discard.getLast())));
+                discard.isEmpty() ? null : card(discard.getLast())).withGameOver(snapshot.gameOver())
+                .withCastPending(snapshot.pendingCast() != null));
     }
 
     public CastReactionViewModel castReaction(MatchSnapshot snapshot) {
@@ -43,7 +44,7 @@ public final class MatchPresenter {
                 entry.id(), entry.name(), entry.owner(), entry.tile(), entry.direction(),
                 entry.target(), entry.negated())).toList();
         var pending = snapshot.pendingCast();
-        boolean canRespond = pending != null && snapshot.ready()
+        boolean canRespond = !snapshot.gameOver() && pending != null && snapshot.ready()
                 && snapshot.localPlayer().equals(snapshot.castResponder());
         String status = "";
         for (var tile : snapshot.board()) {
@@ -74,6 +75,7 @@ public final class MatchPresenter {
                 }
             }
         }
+        if (snapshot.gameOver()) status = "Game over";
         return new CastReactionViewModel(snapshot.revision(), canRespond, status,
                 java.util.List.copyOf(arrows), java.util.Set.copyOf(mirrors), java.util.Set.copyOf(destinations),
                 java.util.Set.copyOf(redirects), java.util.Set.copyOf(deflects), reactions);

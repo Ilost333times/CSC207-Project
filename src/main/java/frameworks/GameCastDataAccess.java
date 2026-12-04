@@ -28,6 +28,11 @@ public class GameCastDataAccess implements CastGameDataAccess {
     }
 
     @Override
+    public boolean isGameOver() {
+        return game.isGameOver();
+    }
+
+    @Override
     public Player getCurrentPlayer() {
         return game.getCurrentPlayer();
     }

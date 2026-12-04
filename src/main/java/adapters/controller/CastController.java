@@ -64,7 +64,9 @@ public class CastController {
                         .equals(selectedCharacter.spells().get(selectedSpellIndex)))) {
             selectedSpellIndex = null;
         }
-        if (snapshot.pendingCast() != null) {
+        if (snapshot.gameOver()) {
+            presenter.presentCastFinished();
+        } else if (snapshot.pendingCast() != null) {
             if (snapshot.localPlayer().equals(snapshot.castResponder())) {
                 presenter.presentCastReceived(snapshot.pendingCast());
             } else {
@@ -140,12 +142,12 @@ public class CastController {
     }
 
     private boolean canSelect() {
-        return connected && match != null && match.ready() && !submitting
+        return connected && match != null && match.ready() && !match.gameOver() && !submitting
                 && match.pendingCast() == null && match.localPlayer().equals(match.currentPlayer());
     }
 
     private List<TileData> characters() {
-        if (match == null) return List.of();
+        if (match == null || match.gameOver()) return List.of();
         return match.board().stream().filter(tile -> tile.occupant() != null
                 && tile.occupant().kind() == MatchSnapshot.Kind.CHARACTER
                 && tile.occupant().hp() > 0
@@ -159,6 +161,7 @@ public class CastController {
         List<TileData> choices = characters();
         if (!connected) status = Status.DISCONNECTED;
         else if (match == null || !match.ready()) status = Status.WAITING_FOR_PLAYERS;
+        else if (match.gameOver()) status = Status.GAME_OVER;
         else if (submitting) status = Status.SUBMITTING;
         else if (match.pendingCast() != null) status = Status.PENDING_CAST;
         else if (!match.localPlayer().equals(match.currentPlayer())) status = Status.OPPONENT_TURN;

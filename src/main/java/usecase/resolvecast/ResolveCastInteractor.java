@@ -1,6 +1,7 @@
 package usecase.resolvecast;
 
 import entity.Game;
+import entity.Player;
 import entity.board.BoardPosition;
 import entity.board.Directions;
 import entity.board.GridTransform;
@@ -8,20 +9,32 @@ import entity.board.GridTransform;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 
 public final class ResolveCastInteractor implements ResolveCastInputBoundary {
     private final Game game;
+    private final Player actingPlayer;
     private final ResolveCastOutputBoundary output;
 
-    public ResolveCastInteractor(Game game, ResolveCastOutputBoundary output) {
-        this.game = game;
-        this.output = output;
+    public ResolveCastInteractor(Game game, Player actingPlayer, ResolveCastOutputBoundary output) {
+        this.game = Objects.requireNonNull(game);
+        this.actingPlayer = Objects.requireNonNull(actingPlayer);
+        this.output = Objects.requireNonNull(output);
     }
 
     @Override
     public void execute(ResolveCastInput input) {
         ResolveCastResult result;
         synchronized (game) {
+            if (game.isGameOver()) {
+                throw new IllegalStateException("The game has ended.");
+            }
+            if (game.getPendingCast() == null) {
+                throw new IllegalStateException("There is no cast awaiting a response.");
+            }
+            if (actingPlayer != game.getCastResponder()) {
+                throw new IllegalStateException("Only the current responder can resolve this cast.");
+            }
             result = resolve();
             game.finishCast();
         }

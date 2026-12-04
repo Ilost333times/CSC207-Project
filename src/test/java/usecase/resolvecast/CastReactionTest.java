@@ -24,7 +24,7 @@ class CastReactionTest {
 
     @Test void consumesExactMirrorAndHandsResponseToOtherSeat() {
         start(2, 3, 4, false);
-        var response = new CastResponseInteractor(game);
+        var response = new CastResponseInteractor(game, opponent);
         int firstIndex = mirrorIndex(opponent);
         var firstMirror = game.getHandCards(opponent).get(firstIndex);
         response.execute(new CastResponseInput(firstIndex, 4, 3, Direction.UP, 2));
@@ -34,7 +34,8 @@ class CastReactionTest {
         assertSame(caster, game.getCurrentPlayer());
         assertFalse(game.isOrdinaryCardPlayAllowed());
 
-        response.execute(new CastResponseInput(mirrorIndex(caster), 4, 1, Direction.LEFT, 3));
+        new CastResponseInteractor(game, caster)
+                .execute(new CastResponseInput(mirrorIndex(caster), 4, 1, Direction.LEFT, 3));
         assertSame(opponent, game.getCastResponder());
         assertEquals(Direction.LEFT, game.getBoard().getTile(4, 1).getSorceryCard().getFacing());
     }
@@ -125,7 +126,7 @@ class CastReactionTest {
 
     @Test void deflectSuppressesMirrorForThisCastWithoutRemovingIt() {
         start(2, 3, 3, false);
-        new CastResponseInteractor(game).execute(
+        new CastResponseInteractor(game, opponent).execute(
                 new CastResponseInput(mirrorIndex(opponent), 3, 3, Direction.UP, 2));
         play(caster, "Deflect", null, 0);
         assertEquals(new BoardPosition(5, 3), resolve().steps().getLast().position());
@@ -136,7 +137,7 @@ class CastReactionTest {
         var hand = game.getHandCards(player);
         int index = IntStream.range(0, hand.size()).filter(i -> hand.get(i).getName().equals(name))
                 .findFirst().orElseThrow();
-        new CastResponseInteractor(game).execute(new CastResponseInput(index, 0, 0, direction, 0, target));
+        new CastResponseInteractor(game, player).execute(new CastResponseInput(index, 0, 0, direction, 0, target));
     }
 
     private CharacterCard start(int x, int y, int range, boolean piercing) {
@@ -167,7 +168,7 @@ class CastReactionTest {
 
     private ResolveCastResult resolve() {
         var result = new AtomicReference<ResolveCastResult>();
-        new ResolveCastInteractor(game, result::set).execute(new ResolveCastInput(0));
+        new ResolveCastInteractor(game, game.getCastResponder(), result::set).execute(new ResolveCastInput(0));
         return result.get();
     }
 }

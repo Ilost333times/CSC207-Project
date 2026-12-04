@@ -85,6 +85,9 @@ public class ConfirmMoveInteractor implements ConfirmMoveInputBoundary {
     }
 
     private String sourceFailure(int sourceX, int sourceY) {
+        if (game.isGameOver()) {
+            return "The game has ended.";
+        }
         if (game.getCurrentPlayer() != actingPlayer) {
             return "Only the current player can move.";
         }

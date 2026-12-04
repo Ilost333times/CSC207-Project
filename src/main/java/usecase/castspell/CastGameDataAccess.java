@@ -12,6 +12,8 @@ public interface CastGameDataAccess {
 
     Board getBoard();
 
+    boolean isGameOver();
+
     // Return the active game's current player.
     Player getCurrentPlayer();
 

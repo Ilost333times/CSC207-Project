@@ -30,14 +30,13 @@ public final class ServerAppBuilder {
         MessageCodec codec = new MessageCodec();
         room.registerCast(new CastInteractor(new GameCastDataAccess(game),
                 output -> room.broadcast(codec.encode(MessageType.CAST_SPELL, output))));
-        var response = new CastResponseInteractor(game);
-        var resolve = new ResolveCastInteractor(game,
-                result -> room.broadcast(codec.encode(MessageType.RESOLVE_CAST, result)));
         // Successful actions publish both players' snapshots through the shared room handler.
+        // The room derives the acting player from the connection, never from the request payload.
         room.registerAction(MessageType.RESPOND_TO_SPELL, CastResponseInput.class, CastResponseInput::revision,
-                (player, request) -> response.execute(request));
+                (player, request) -> new CastResponseInteractor(game, player).execute(request));
         room.registerAction(MessageType.RESOLVE_CAST, ResolveCastInput.class, ResolveCastInput::revision,
-                (player, request) -> resolve.execute(request));
+                (player, request) -> new ResolveCastInteractor(game, player,
+                        result -> room.broadcast(codec.encode(MessageType.RESOLVE_CAST, result))).execute(request));
         rooms.addRoom(code, room);
         return room;
     }

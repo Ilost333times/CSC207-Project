@@ -75,6 +75,21 @@ public final class GameViewDemo {
             }
 
             @Override
+            public void endTurn() {
+                // Artwork preview only; no active game is attached.
+            }
+
+            @Override
+            public void endGame() {
+                // Artwork preview only; no active game is attached.
+            }
+
+            @Override
+            public void saveGame(String slotName) {
+                // Artwork preview only; no active game is attached.
+            }
+
+            @Override
             public void leaveLobby() {
                 stopOpponentArrival();
                 lobby.setState(LobbyViewModel.empty());

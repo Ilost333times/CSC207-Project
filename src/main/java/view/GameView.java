@@ -156,13 +156,13 @@ public final class GameView extends JPanel implements PropertyChangeListener {
         saveButton.setEnabled(false);
         loadButton.setEnabled(false);
         endTurnButton.addActionListener(event -> {
-            if (menuActions != null && !submittingAction) {
+            if (menuActions != null && !submittingAction && canEndTurn()) {
                 clearSelection();
                 menuActions.endTurn();
             }
         });
         endGameButton.addActionListener(event -> {
-            if (menuActions != null && !submittingAction) {
+            if (menuActions != null && !submittingAction && !gameEnded()) {
                 clearSelection();
                 menuActions.endGame();
             }
@@ -202,6 +202,7 @@ public final class GameView extends JPanel implements PropertyChangeListener {
         castControls.setController(controller);
         castControls.setVisible(true);
         boardPanel.setOnTileSelected((position, spellIndex) -> {
+            if (gameEnded()) return;
             controller.selectCharacter(position.x, position.y);
             if (spellIndex >= 0) controller.selectSpell(spellIndex);
         });
@@ -209,14 +210,24 @@ public final class GameView extends JPanel implements PropertyChangeListener {
 
     public void bindMenuActions(MenuActions menuActions) {
         this.menuActions = menuActions;
-        endTurnButton.setEnabled(menuActions != null);
-        endGameButton.setEnabled(menuActions != null);
+        endTurnButton.setEnabled(menuActions != null && canEndTurn());
+        endGameButton.setEnabled(menuActions != null && !gameEnded());
         saveButton.setEnabled(menuActions != null);
         loadButton.setEnabled(menuActions != null);
     }
 
     public void renderCastControls(CastControlsViewModel snapshot) {
-        castControls.render(snapshot);
+        castControls.render(gameEnded() ? new CastControlsViewModel(List.of(), null, List.of(), null,
+                snapshot.direction(), false, false, "The game has ended.") : snapshot);
+    }
+
+    private boolean gameEnded() {
+        return model != null && model.gameOver() || latestSnapshot != null && latestSnapshot.gameOver();
+    }
+
+    private boolean canEndTurn() {
+        return !gameEnded() && model != null && !model.castPending()
+                && (latestSnapshot == null || !latestSnapshot.castPending());
     }
 
     @Override
@@ -285,6 +296,13 @@ public final class GameView extends JPanel implements PropertyChangeListener {
                 || !Objects.equals(previous.topDiscard(), model.topDiscard())) {
             showPiles(model.drawCount(), model.discardCount(), model.topDiscard());
         }
+        endTurnButton.setEnabled(menuActions != null && canEndTurn());
+        endGameButton.setEnabled(menuActions != null && !gameEnded());
+        if (gameEnded()) {
+            clearSelection();
+            clearCastReaction();
+            renderCastControls(CastControlsViewModel.empty());
+        }
     }
 
     /** Renders cast status on the Swing event dispatch thread. */
@@ -304,6 +322,10 @@ public final class GameView extends JPanel implements PropertyChangeListener {
     }
 
     public void renderCastReaction(CastReactionViewModel next) {
+        if (gameEnded()) {
+            clearCastReaction();
+            return;
+        }
         reaction = next;
         boardPanel.effects().showDirections(next.arrows());
         resetResponseSelection();
@@ -402,6 +424,7 @@ public final class GameView extends JPanel implements PropertyChangeListener {
     }
 
     private void submitReaction(Runnable action) {
+        if (gameEnded()) return;
         pass.setEnabled(false);
         resetResponseSelection();
         try {
@@ -459,6 +482,7 @@ public final class GameView extends JPanel implements PropertyChangeListener {
     }
 
     private void selectBoardTile(Point position) {
+        if (gameEnded()) return;
         if (responseHandIndex >= 0 && reaction.mirrorHandIndices().contains(responseHandIndex)) {
             if (reaction.mirrorDestinations().contains(new BoardPosition(position.x, position.y))) {
                 mirrorTile = new Point(position);
@@ -525,6 +549,7 @@ public final class GameView extends JPanel implements PropertyChangeListener {
     }
 
     private void selectHandCard(int handIndex) {
+        if (gameEnded()) return;
         if (pass.isEnabled() && reaction != null) {
             boolean mirror = reaction.mirrorHandIndices().contains(handIndex);
             boolean redirect = reaction.redirectHandIndices().contains(handIndex);
@@ -590,7 +615,7 @@ public final class GameView extends JPanel implements PropertyChangeListener {
     }
 
     private void confirmSelectedAction() {
-        if (submittingAction || selectedDestination == null) {
+        if (gameEnded() || submittingAction || selectedDestination == null) {
             return;
         }
         if (isHandMode() && !matchesCurrentSnapshot(selectedHandSnapshot)) {

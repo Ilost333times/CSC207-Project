@@ -49,7 +49,8 @@ class CastPresenterTest {
                 Status.PENDING_CAST, "A cast is awaiting response or resolution.",
                 Status.OPPONENT_TURN, "Waiting for your turn.",
                 Status.NO_CHARACTER, "No character is available to cast this turn.",
-                Status.READY, "Select your character, an equipped spell, and a direction.");
+                Status.READY, "Select your character, an equipped spell, and a direction.",
+                Status.GAME_OVER, "The game has ended.");
         for (Status status : Status.values()) {
             presenter.presentControls(new CastControlsData(List.of(), null, null,
                     Direction.RIGHT, false, false, status));

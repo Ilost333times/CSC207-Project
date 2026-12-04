@@ -57,6 +57,25 @@ class CastControllerTest {
         assertNull(game.getPendingCast(), "The client must not mutate the server game.");
     }
 
+    @Test void finishedSnapshotClearsSelectionAndBlocksFurtherCastRequests() {
+        controller.selectCharacter(2, 3);
+        controller.selectSpell(0);
+        assertTrue(controls.getState().castEnabled());
+        game.markFinished();
+        // A terminal flag must take effect even without a revision change.
+        controller.receiveMatch(new GameSnapshotReader(game).snapshot(game.getPlayers().getFirst(), 10, true));
+        assertFalse(controls.getState().selectionEnabled());
+        assertFalse(controls.getState().castEnabled());
+        assertTrue(controls.getState().characters().isEmpty());
+        assertNull(controls.getState().character());
+        assertNull(controls.getState().spell());
+        assertEquals("The game has ended.", controls.getState().hint());
+        controller.selectCharacter(2, 3);
+        controller.selectSpell(0);
+        controller.submitSelectedCast();
+        assertTrue(sent.isEmpty());
+    }
+
     @Test void opponentAndKnockedOutCharactersCannotBeSelected() {
         controller.selectCharacter(3, 3);
         controller.selectSpell(0);

@@ -225,6 +225,49 @@ class CastNetworkIntegrationTest {
         assertFalse(second.castState().getState().castPending());
     }
 
+    @Test void endedMatchReachesBothClientsAndRejectsDirectCastWithCurrentRevision() throws Exception {
+        var snapshots = new ViewState<>(new MatchSnapshot(-1, "", "", false,
+                List.of(), List.of(), 0, List.of(), null, null, List.of()));
+        var rejections = new ViewState<>("");
+        var router = new MessageRouter<Void>();
+        router.register(MessageType.MATCH_STATE, MatchSnapshot.class,
+                (context, snapshot) -> snapshots.setState(snapshot));
+        router.register(MessageType.REQUEST_REJECTED, String.class,
+                (context, reason) -> rejections.setState(reason));
+        var first = new GameClient(address, router);
+        var codec = new MessageCodec();
+        try {
+            assertTrue(first.connectBlocking(5, TimeUnit.SECONDS));
+            first.send(codec.encode(MessageType.JOIN_ROOM, "MAIN"));
+            await(snapshots, snapshot -> snapshot != null && snapshot.localPlayer().equals("Player 1"));
+            Connection second = connect("MAIN");
+            await(snapshots, MatchSnapshot::ready);
+            synchronized (game) {
+                game.markFinished();
+                room.publishState();
+            }
+            await(snapshots, MatchSnapshot::gameOver);
+            await(second.gameState(), state -> state.gameOver());
+            await(second.controlsState(), state -> state.hint().equals("The game has ended."));
+            assertFalse(second.controlsState().getState().selectionEnabled());
+            assertFalse(second.controlsState().getState().castEnabled());
+
+            // Bypass client filtering with an otherwise valid request at the current revision.
+            long revision = snapshots.getState().revision();
+            first.send(codec.encode(MessageType.CAST_SPELL,
+                    new CastInputData("Player 1", 2, 3, 0, Direction.RIGHT, revision)));
+            await(rejections, reason -> reason.startsWith("The request was not accepted."));
+            synchronized (game) {
+                assertNull(game.getPendingCast());
+                assertFalse(game.getBoard().getTile(2, 3).getCharacterCard().hasCastThisTurn());
+            }
+            assertEquals(revision, snapshots.getState().revision());
+            assertTrue(snapshots.getState().gameOver());
+        } finally {
+            first.closeBlocking();
+        }
+    }
+
     private static <T> void await(ViewState<T> state, Predicate<T> condition) throws InterruptedException {
         CountDownLatch latch = new CountDownLatch(1);
         PropertyChangeListener listener = event -> {

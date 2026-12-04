@@ -10,7 +10,15 @@ import java.util.List;
 public record MatchSnapshot(
         long revision, String localPlayer, String currentPlayer, boolean ready,
         List<TileData> board, List<CardData> hand, int drawCount,
-        List<CardData> discard, CastOutputData pendingCast, String castResponder, List<ReactionData> reactions) {
+        List<CardData> discard, CastOutputData pendingCast, String castResponder, List<ReactionData> reactions,
+        boolean gameOver) {
+    public MatchSnapshot(long revision, String localPlayer, String currentPlayer, boolean ready,
+                         List<TileData> board, List<CardData> hand, int drawCount, List<CardData> discard,
+                         CastOutputData pendingCast, String castResponder, List<ReactionData> reactions) {
+        this(revision, localPlayer, currentPlayer, ready, board, hand, drawCount, discard, pendingCast,
+                castResponder, reactions, false);
+    }
+
     public MatchSnapshot {
         board = List.copyOf(board);
         hand = List.copyOf(hand);

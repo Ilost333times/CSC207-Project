@@ -26,6 +26,9 @@ public class CastInteractor implements CastInputBoundary {
     }
 
     private CastOutputData prepareCast(CastInputData inputData) {
+        if (gameDataAccess.isGameOver()) {
+            throw new IllegalStateException("The game has ended.");
+        }
         int x = inputData.getX();
         int y = inputData.getY();
         int spellIndex = inputData.getSpellIndex();

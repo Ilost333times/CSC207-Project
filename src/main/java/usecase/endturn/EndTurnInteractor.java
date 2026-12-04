@@ -2,6 +2,7 @@ package usecase.endturn;
 
 import entity.Game;
 import entity.GameResult;
+import entity.Player;
 
 public class EndTurnInteractor implements EndTurnInputBoundary {
 
@@ -18,13 +19,22 @@ public class EndTurnInteractor implements EndTurnInputBoundary {
             return;
         }
         try {
-            if (game.isGameOver()) {
-                presenter.presentGameEnded(game.finish());
-                return;
+            boolean gameOver;
+            GameResult standing;
+            Player nextPlayer;
+            synchronized (game) {
+                gameOver = game.isGameOver();
+                if (!gameOver) {
+                    game.endTurn();
+                }
+                standing = game.finish();
+                nextPlayer = game.getCurrentPlayer();
             }
-            game.endTurn();
-            GameResult standing = game.finish();
-            presenter.presentTurnEnded(game.getCurrentPlayer(), standing);
+            if (gameOver) {
+                presenter.presentGameEnded(standing);
+            } else {
+                presenter.presentTurnEnded(nextPlayer, standing);
+            }
         } catch (Exception e) {
             String message = e.getMessage();
             presenter.presentEndTurnFailure(message != null ? message : "Could not end turn.");

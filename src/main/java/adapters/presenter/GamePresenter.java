@@ -103,6 +103,11 @@ public class GamePresenter implements StartGameOutputBoundary, SaveGameOutputBou
         }
         List<TileViewData> tiles = new ArrayList<>();
         List<CardViewData> hand;
+        boolean gameOver;
+        boolean castPending;
+        String status;
+        int drawCount;
+        List<CardViewData> discard;
         synchronized (currentGame) {
             for (int row = 0; row < GameViewModel.BOARD_SIZE; row++) {
                 for (int column = 0; column < GameViewModel.BOARD_SIZE; column++) {
@@ -115,9 +120,18 @@ public class GamePresenter implements StartGameOutputBoundary, SaveGameOutputBou
                 }
             }
             hand = currentGame.getHandCards(localPlayer).stream().map(this::cardViewData).toList();
+            gameOver = currentGame.isGameOver();
+            castPending = currentGame.getPendingCast() != null;
+            status = gameOver ? "Game over" : currentGame.getCurrentPlayer().getName() + "'s turn";
+            drawCount = currentGame.getDrawCount(localPlayer);
+            discard = currentGame.getDiscard(localPlayer).stream().map(this::cardViewData).toList();
         }
         // Publish outside the game lock. Local composition serializes actions/publication on the EDT.
-        gameState.setState(gameState.getState().withGameUpdate(tiles, hand, feedback));
+        GameViewModel previous = gameState.getState();
+        GameViewModel snapshot = new GameViewModel(status, gameOver ? 0 : previous.remainingTurnSeconds(),
+                tiles, hand, drawCount, discard.size(), discard.isEmpty() ? null : discard.getLast(),
+                previous.movementRevision() + 1, feedback, gameOver, castPending);
+        gameState.setState(snapshot);
     }
 
     private CardViewData cardViewData(Card card) {
@@ -238,6 +252,8 @@ public class GamePresenter implements StartGameOutputBoundary, SaveGameOutputBou
                 + result.getPlayer2Name() + " " + result.getPlayer2Score()
                 + " | winner = "
                 + (result.isDraw() ? "DRAW" : result.getWinnerName()));
+        publishGame(result.isDraw() ? "Game over: draw." : "Game over: " + result.getWinnerName() + " wins.");
+        refresh();
     }
 
     @Override
@@ -259,5 +275,6 @@ public class GamePresenter implements StartGameOutputBoundary, SaveGameOutputBou
     @Override
     public void presentEndTurnFailure(String reason) {
         System.err.println("[EndTurn] Failed: " + reason);
+        publishGame(reason);
     }
 }

@@ -117,6 +117,9 @@ public class Game {
         if (finished) {
             throw new IllegalStateException("Game has already ended.");
         }
+        if (pendingCast != null) {
+            throw new IllegalStateException("Resolve the pending cast before ending the turn.");
+        }
         Player current = getCurrentPlayer();
         if (current == null) {
             throw new IllegalStateException("There are no players in this game.");
@@ -214,6 +217,9 @@ public class Game {
 
     /** Common authorization for selecting an actual hand instance, independent of card type. */
     private String handSelectionFailure(Player player, Card card) {
+        if (isGameOver()) {
+            return "The game has ended.";
+        }
         if (player == null || getCurrentPlayer() != player) {
             return "Only the current player can play a card.";
         }

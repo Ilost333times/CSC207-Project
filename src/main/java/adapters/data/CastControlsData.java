@@ -16,6 +16,6 @@ public record CastControlsData(
 
     public enum Status {
         DISCONNECTED, WAITING_FOR_PLAYERS, SUBMITTING, PENDING_CAST,
-        OPPONENT_TURN, NO_CHARACTER, READY
+        OPPONENT_TURN, NO_CHARACTER, READY, GAME_OVER
     }
 }

@@ -14,6 +14,10 @@ import usecase.startgame.StartGameInteractor;
 import usecase.playcard.PlayCardInputData;
 import usecase.playcard.PlayCardInteractor;
 import entity.SavedGameResult;
+import entity.PendingCast;
+import entity.board.BoardPosition;
+import entity.board.Direction;
+import usecase.endturn.EndTurnInteractor;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -198,6 +202,70 @@ class GamePresenterTest {
         assertEquals(before.remainingTurnSeconds(), after.remainingTurnSeconds());
         assertEquals(before.gameStatus(), after.gameStatus());
         assertEquals(36, before.hand().size());
+    }
+
+    @Test
+    void refreshesCurrentPlayerAndRealPileCountsAfterEndingATurn() {
+        game.dealInitialHands(5);
+        presenter.presentGameStarted(game);
+        assertEquals(44, state.getState().drawCount());
+        assertEquals(0, state.getState().discardCount());
+        assertNull(state.getState().topDiscard());
+        assertEquals("Player 1's turn", state.getState().gameStatus());
+
+        new EndTurnInteractor(presenter).endTurn(game);
+
+        var snapshot = state.getState();
+        assertEquals("Player 2's turn", snapshot.gameStatus());
+        assertEquals("Now Player 2's turn.", snapshot.moveFeedback());
+        assertEquals(43, snapshot.drawCount());
+        assertEquals(6, snapshot.hand().size());
+        assertEquals(game.getHandCards(player).stream().map(entity.card.Card::getName).toList(),
+                snapshot.hand().stream().map(GameViewModel.CardViewData::name).toList());
+        assertEquals(42, snapshot.remainingTurnSeconds());
+    }
+
+    @Test
+    void refreshesDiscardCountAndTopCardFromTheSameGameAsTheBoard() {
+        var character = new CharacterCard(player, "Aki", 100, 3);
+        var spell = new SpellCard(player, "Fireball");
+        game.getBoard().playCard(1, 3, character);
+        game.getBoard().playCard(1, 3, spell);
+        presenter.presentGameStarted(game);
+        var previous = state.getState();
+        var spellData = previous.tileAt(1, 3).spells().getFirst();
+
+        game.damageCharacterAt(new BoardPosition(1, 3), 100);
+        presenter.refreshGameView();
+
+        assertTrue(state.getState().tileAt(1, 3).isEmpty());
+        assertEquals(2, state.getState().discardCount());
+        assertEquals(spellData, state.getState().topDiscard());
+        assertEquals(0, previous.discardCount(), "Previously published snapshots remain immutable.");
+    }
+
+    @Test
+    void rejectedEndTurnPublishesPendingStateAndFeedbackWithoutChangingTurnOrPiles() {
+        var character = new CharacterCard(player, "Aki", 100, 3);
+        var spell = new SpellCard(player, "Fireball");
+        game.getBoard().playCard(1, 3, character);
+        presenter.presentGameStarted(game);
+        var before = state.getState();
+        game.setPendingCast(new PendingCast(player, character, 1, 3, spell, Direction.RIGHT));
+
+        new EndTurnInteractor(presenter).endTurn(game);
+
+        var rejected = state.getState();
+        assertTrue(rejected.castPending());
+        assertEquals("Resolve the pending cast before ending the turn.", rejected.moveFeedback());
+        assertEquals(before.gameStatus(), rejected.gameStatus());
+        assertEquals(before.drawCount(), rejected.drawCount());
+        assertEquals(before.hand(), rejected.hand());
+        assertTrue(rejected.withGameOver(false).withGameStatus("Updated").withRemainingTurnSeconds(10)
+                .withGameUpdate(rejected.board(), rejected.hand(), "Updated").castPending());
+        game.clearPendingCast();
+        presenter.refreshGameView();
+        assertFalse(state.getState().castPending());
     }
 
     @Test

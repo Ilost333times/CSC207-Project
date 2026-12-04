@@ -42,6 +42,7 @@ public class CastPresenter {
             case OPPONENT_TURN -> "Waiting for your turn.";
             case NO_CHARACTER -> "No character is available to cast this turn.";
             case READY -> "Select your character, an equipped spell, and a direction.";
+            case GAME_OVER -> "The game has ended.";
         };
         controls.setState(new CastControlsViewModel(characters,
                 selected == null ? null : characterChoice(selected), spells, spell,

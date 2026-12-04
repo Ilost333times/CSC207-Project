@@ -58,7 +58,8 @@ public final class GameSnapshotReader {
             return new MatchSnapshot(revision, viewer.getName(), game.getCurrentPlayer().getName(),
                     ready, board, game.getHandCards(viewer).stream().map(this::card).toList(),
                     game.getDrawCount(viewer), game.getDiscard(viewer).stream().map(this::card).toList(),
-                    pendingData, pending == null ? null : game.getCastResponder().getName(), reactions);
+                    pendingData, pending == null ? null : game.getCastResponder().getName(), reactions,
+                    game.isGameOver());
         }
     }
 
