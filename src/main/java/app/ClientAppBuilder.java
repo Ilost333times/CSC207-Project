@@ -35,6 +35,7 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import networking.MessageRouter;
 import networking.client.GameClient;
+import networking.client.NetworkBoardActions;
 import networking.protocol.MessageCodec;
 import networking.protocol.MessageType;
 import usecase.confirmmove.ConfirmMoveInteractor;
@@ -74,7 +75,10 @@ public final class ClientAppBuilder {
         MessageCodec codec = new MessageCodec();
         CastController controller = new CastController(
                 input -> sendAction(client, codec, MessageType.CAST_SPELL, input), castPresenter);
+        var boardActions = new NetworkBoardActions((type, input) -> sendAction(client, codec, type, input));
         if (view != null) {
+            view.bindCastController(controller);
+            view.bindBoardActions(new ConfirmMoveController(boardActions), new PlayCardController(boardActions));
             view.bindCastReaction(
                     new CastResponseController(input -> sendAction(client, codec, MessageType.RESPOND_TO_SPELL, input)),
                     new ResolveCastController(input -> sendAction(client, codec, MessageType.RESOLVE_CAST, input)));
@@ -90,7 +94,7 @@ public final class ClientAppBuilder {
                     deferred = snapshot;
                     return;
                 }
-                matchPresenter.present(snapshot);
+                matchPresenter.present(snapshot, boardActions.receiveMatch(snapshot));
                 controller.receiveMatch(snapshot);
                 if (view != null) view.renderCastReaction(matchPresenter.castReaction(snapshot));
             }
@@ -114,7 +118,9 @@ public final class ClientAppBuilder {
         router.register(MessageType.CAST_SPELL, CastOutputData.class,
                 (context, output) -> controller.receiveCast(output));
         router.register(MessageType.REQUEST_REJECTED, String.class,
-                (context, reason) -> controller.requestNotAccepted(reason));
+                (context, reason) -> {
+                    if (!boardActions.reject(reason)) controller.requestNotAccepted(reason);
+                });
         router.register(MessageType.PLAYER_DISCONNECTED, String.class,
                 (context, reason) -> castPresenter.presentConnectionUnavailable(reason));
         client.setConnectionListeners(() -> {
@@ -127,6 +133,7 @@ public final class ClientAppBuilder {
         }, reason -> {
             updates.deferred = null;
             updates.animating = false;
+            boardActions.disconnect();
             controller.disconnected(reason);
             if (view != null) view.clearCastReaction();
             gameState.setState(gameState.getState().withGameStatus("Disconnected"));
@@ -149,7 +156,6 @@ public final class ClientAppBuilder {
         }
         GameView view = new GameView();
         Connection connection = build(address, roomCode, view);
-        view.bindCastController(connection.controller());
         connection.gameState().addPropertyChangeListener(view);
         connection.castState().addPropertyChangeListener(view);
         connection.controlsState().addPropertyChangeListener(view);

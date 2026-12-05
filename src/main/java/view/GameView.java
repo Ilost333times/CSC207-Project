@@ -80,8 +80,9 @@ public final class GameView extends JPanel implements PropertyChangeListener {
     private final JLabel timer = GameViewStyle.label("");
     private final BoardPanel boardPanel = new BoardPanel((position, spellIndex) ->
             inspect(new TileInspection(position, spellIndex)), this::selectBoardTile);
-    private final ConfirmMoveController moveController;
-    private final PlayCardController playController;
+    private ConfirmMoveController moveController;
+    private PlayCardController playController;
+    private CastController castController;
     private MenuActions menuActions;
     private final JButton endTurnButton = GameViewStyle.button("End Turn");
     private final JButton endGameButton = GameViewStyle.button("End Game");
@@ -199,12 +200,15 @@ public final class GameView extends JPanel implements PropertyChangeListener {
     }
 
     public void bindCastController(CastController controller) {
+        castController = controller;
         castControls.setController(controller);
         castControls.setVisible(true);
-        boardPanel.setOnTileSelected((position, spellIndex) -> {
-            controller.selectCharacter(position.x, position.y);
-            if (spellIndex >= 0) controller.selectSpell(spellIndex);
-        });
+    }
+
+    public void bindBoardActions(ConfirmMoveController move, PlayCardController play) {
+        clearSelection();
+        moveController = move;
+        playController = play;
     }
 
     public void bindMenuActions(MenuActions menuActions) {
@@ -482,6 +486,14 @@ public final class GameView extends JPanel implements PropertyChangeListener {
         if (mode == InteractionMode.EQUIP) {
             return;
         }
+        // The Cast controls are always available for casting selection. A neutral click on
+        // an equipped spell is also a shortcut, but a board selection owns its target clicks.
+        int spellIndex = boardPanel.spellUnderPointer(position).orElse(-1);
+        if (castController != null && mode == InteractionMode.NONE && (moveController == null || spellIndex >= 0)) {
+            castController.selectCharacter(position.x, position.y);
+            if (spellIndex >= 0) castController.selectSpell(spellIndex);
+            return;
+        }
         selectMovementTile(position);
     }
 
@@ -611,6 +623,8 @@ public final class GameView extends JPanel implements PropertyChangeListener {
             } else {
                 moveController.onConfirmMoveClicked(source.x, source.y, destination.x, destination.y);
             }
+        } catch (CastDeliveryException failure) {
+            moveFeedback.setText("The action could not be sent. Reconnect to refresh the match.");
         } finally {
             submittingAction = false;
             clearSelection();

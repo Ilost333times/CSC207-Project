@@ -3,6 +3,7 @@ package networking.server;
 import adapters.data.MatchSnapshot;
 import entity.Game;
 import entity.Player;
+import entity.board.IllegalMoveException;
 import networking.MessageRouter;
 import networking.protocol.MessageCodec;
 import networking.protocol.MessageType;
@@ -90,7 +91,12 @@ public final class GameRoom {
                     reject(connection, "The match changed. Please use the updated state.");
                     return;
                 }
-                action.accept(players.get(connection), request);
+                try {
+                    action.accept(players.get(connection), request);
+                } catch (IllegalMoveException rejected) {
+                    reject(connection, rejected.getMessage());
+                    return;
+                }
                 publishState();
             }
         });

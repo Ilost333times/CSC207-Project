@@ -38,12 +38,6 @@ final class BoardPanel extends JPanel {
     private final BoardEffects effects = new BoardEffects(point -> tiles[point.y][point.x].getBounds());
     private BufferedImage artwork = GameArtwork.boardBackground();
     private double gridInset = artwork == null ? 0 : ART_GRID_INSET;
-    private BiConsumer<Point, Integer> tileSelected = (position, spellIndex) -> { };
-
-    void setOnTileSelected(BiConsumer<Point, Integer> listener) {
-        tileSelected = listener;
-    }
-
     BoardPanel(BiConsumer<Point, Integer> showTile) {
         this(showTile, position -> { });
     }
@@ -176,10 +170,7 @@ final class BoardPanel extends JPanel {
             };
             addMouseListener(inspectCard);
             addMouseMotionListener(inspectCard);
-            addActionListener(event -> {
-                tileSelected.accept(position, pointer == null ? NO_HOVERED_SPELL : spellAt(pointer));
-                selectTile.accept(new Point(position));
-            });
+            addActionListener(event -> selectTile.accept(new Point(position)));
         }
 
         void showContents(TileViewData tile, GameArtwork images) {

@@ -6,6 +6,7 @@ import adapters.data.MatchSnapshot.Kind;
 import adapters.data.MatchSnapshot.TileData;
 import entity.Game;
 import entity.Player;
+import entity.board.BoardPosition;
 import entity.card.Card;
 import entity.card.CharacterCard;
 import entity.card.SpellCard;
@@ -13,12 +14,17 @@ import usecase.castspell.CastOutputData;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /** Copies the authoritative game into values before they cross the network. */
 public final class GameSnapshotReader {
     private final Game game;
+    private final GameBoardActions boardActions;
 
-    public GameSnapshotReader(Game game) { this.game = game; }
+    public GameSnapshotReader(Game game) {
+        this.game = game;
+        this.boardActions = new GameBoardActions(game);
+    }
 
     public MatchSnapshot snapshot(Player viewer, long revision, boolean ready) {
         synchronized (game) {
@@ -55,10 +61,24 @@ public final class GameSnapshotReader {
                 pendingData = new CastOutputData(pending.getPlayer().getName(), pending.getX(),
                         pending.getY(), index, pending.getSpell().getName(), pending.effectiveDirection(negated));
             }
+            var hand = game.getHandCards(viewer).stream().map(this::card).toList();
+            List<Set<BoardPosition>> playTargets = new ArrayList<>();
+            List<Set<BoardPosition>> moveTargets = new ArrayList<>();
+            if (ready && viewer == game.getCurrentPlayer() && pending == null) {
+                var play = boardActions.playFor(viewer);
+                var move = boardActions.moveFor(viewer);
+                for (int index = 0; index < hand.size(); index++) {
+                    playTargets.add(play.getValidDestinations(index));
+                }
+                for (var tile : board) {
+                    moveTargets.add(move.getValidDestinations(tile.x(), tile.y()));
+                }
+            }
             return new MatchSnapshot(revision, viewer.getName(), game.getCurrentPlayer().getName(),
-                    ready, board, game.getHandCards(viewer).stream().map(this::card).toList(),
+                    ready, board, hand,
                     game.getDrawCount(viewer), game.getDiscard(viewer).stream().map(this::card).toList(),
-                    pendingData, pending == null ? null : game.getCastResponder().getName(), reactions);
+                    pendingData, pending == null ? null : game.getCastResponder().getName(), reactions,
+                    playTargets, moveTargets);
         }
     }
 

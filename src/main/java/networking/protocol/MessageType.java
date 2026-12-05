@@ -14,6 +14,7 @@ public enum MessageType {
     RESPOND_TO_SPELL,
     RESOLVE_CAST,
 
+    PLAY_CARD,
     MOVE,
 //    RESOLVE_MOVE, (This will be done by MOVE 'on the way back' from the server)
 

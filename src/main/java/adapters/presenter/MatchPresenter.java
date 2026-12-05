@@ -19,6 +19,10 @@ public final class MatchPresenter {
     public MatchPresenter(ViewState<GameViewModel> state) { this.state = state; }
 
     public void present(MatchSnapshot snapshot) {
+        present(snapshot, "");
+    }
+
+    public void present(MatchSnapshot snapshot, String boardFeedback) {
         String status = !snapshot.ready() ? "Waiting for the other player"
                 : snapshot.localPlayer().equals(snapshot.currentPlayer())
                 ? "Your turn" : snapshot.currentPlayer() + "'s turn";
@@ -30,7 +34,7 @@ public final class MatchPresenter {
         state.setState(new GameViewModel(snapshot.localPlayer() + " · " + status,
                 0, board, snapshot.hand().stream().map(this::card).toList(),
                 snapshot.drawCount(), discard.size(),
-                discard.isEmpty() ? null : card(discard.getLast())));
+                discard.isEmpty() ? null : card(discard.getLast()), snapshot.revision(), boardFeedback));
     }
 
     public CastReactionViewModel castReaction(MatchSnapshot snapshot) {

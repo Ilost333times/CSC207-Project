@@ -1,9 +1,12 @@
 package app;
 
 import entity.Game;
+import entity.board.IllegalMoveException;
+import frameworks.GameBoardActions;
 import frameworks.GameCastDataAccess;
 import frameworks.GameSnapshotReader;
 import networking.MessageRouter;
+import networking.protocol.BoardActionRequest;
 import networking.protocol.MessageCodec;
 import networking.protocol.MessageType;
 import networking.server.GameRoom;
@@ -38,6 +41,17 @@ public final class ServerAppBuilder {
                 (player, request) -> response.execute(request));
         room.registerAction(MessageType.RESOLVE_CAST, ResolveCastInput.class, ResolveCastInput::revision,
                 (player, request) -> resolve.execute(request));
+        var boardActions = new GameBoardActions(game);
+        room.registerAction(MessageType.PLAY_CARD, BoardActionRequest.Play.class, BoardActionRequest.Play::revision,
+                (player, request) -> boardActions.playFor(player).playCard(request.selection()));
+        room.registerAction(MessageType.MOVE, BoardActionRequest.Move.class, BoardActionRequest.Move::revision,
+                (player, request) -> {
+                    // Resolution still refers to the original board and casting tile.
+                    if (game.getPendingCast() != null) {
+                        throw new IllegalMoveException("Wait for the spell to resolve before moving.");
+                    }
+                    boardActions.moveFor(player).confirmMove(request.selection());
+                });
         rooms.addRoom(code, room);
         return room;
     }
